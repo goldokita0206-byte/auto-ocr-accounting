@@ -182,7 +182,7 @@ def parse_receipt_lines(lines: List[str]) -> dict:
         "領収",
         "伝票",
         "クレジット",
-        "カード",
+        "カード払", "カード支払",
         "現金",
         "ポイント",
     )
@@ -257,6 +257,43 @@ def parse_receipt_lines(lines: List[str]) -> dict:
                 if name:
                     if not is_skip_line(name) and not re.fullmatch(r"[\u00a5\uffe5]?[0-9,]+[\)）]?", re.sub(r"\s+", "", name)):
                         items.append({"name": name, "amount": amt})
+    # 6. invoice table
+    import unicodedata
+    norm = [unicodedata.normalize("NFKC", x).strip() for x in lines]
+    flat = "".join(norm).replace(" ", "")
+    if ("請求" in flat or "请求" in flat) and "品名" in flat and re.search(r"小[計计]", flat):
+        money = re.compile(r"[\u00a5\\]\s*([0-9][0-9,]*)")
+        to_int = lambda m: int(m.group(1).replace(",", ""))
+        start = next(i for i, x in enumerate(norm) if "品名" in x) + 1
+        end = next((i for i in range(start, len(norm)) if re.match(r"小\s*[計计]", norm[i])), len(norm))
+        items, name = [], ""
+        for x in norm[start:end]:
+            m = money.search(x)
+            if m:
+                head = name or re.sub(r"(\s+[0-9,]+)+$", "", x[:m.start()].strip())
+                if head:
+                    items.append({"name": head, "amount": to_int(m)})
+                name = ""
+            elif not name and x not in ("数量", "単価", "金額", "金额") and not re.fullmatch(r"[0-9,.]+", x):
+                name = x
+        after, label, found = [], "", {}
+        for x in norm[end:]:
+            m = money.search(x)
+            if not m:
+                label = x.replace(" ", "")
+                continue
+            after.append(to_int(m))
+            if re.match(r"小[計计]", label):
+                found.setdefault("sub", to_int(m))
+            elif "税(10%" in label:
+                found.setdefault("t10", to_int(m))
+            elif "税(8%" in label:
+                found.setdefault("t8", to_int(m))
+        total_raw = max(after, default=0)
+        subtotal_raw = subtotal_calc = found.get("sub", 0)
+        tax10_raw = found.get("t10", 0)
+        tax8_raw = found.get("t8", 0)
+
     return {
         "vendor": vendor,
         "tel": tel_m.group(0) if tel_m else "",
