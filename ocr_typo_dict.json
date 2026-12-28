@@ -1,0 +1,10 @@
+﻿{
+  "version": 1,
+  "description": "OCR誤読疑い品目辞書（運用時に追記可能）",
+  "known_suspects": [
+    "ユーヨーニ"
+  ],
+  "regex_patterns": [
+    "ー{2,}"
+  ]
+}

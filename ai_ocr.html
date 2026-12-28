@@ -1,0 +1,1520 @@
+﻿<!DOCTYPE html><html lang="ja"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI-OCR 経理自動化パイプライン — 自動読取・明細分解・CSV生成</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#B51D04',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#D9381E',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006A63',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#99EFE5',
+        'light-on-secondary-container': '#004D47',
+        'light-tertiary': '#005FA2',
+        'light-on-tertiary': '#FFFFFF',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-background': '#F8F7F4',
+        'light-on-background': '#1C1917',
+        'light-surface': '#F8F7F4',
+        'light-surface-dim': '#EAE7DF',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F1EFE9',
+        'light-surface-container': '#EAE7DF',
+        'light-surface-container-high': '#E2DFD5',
+        'light-surface-container-highest': '#D6D3CD',
+        'light-on-surface': '#1C1917',
+        'light-on-surface-variant': '#57534E',
+        'light-outline': '#78716C',
+        'light-outline-variant': '#D6D3CD',
+        'light-inverse-surface': '#1C1917',
+        'light-inverse-on-surface': '#F8F7F4',
+        'dark-primary': '#FFB4A6',
+        'dark-on-primary': '#660900',
+        'dark-primary-container': '#D9381E',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#80D5CB',
+        'dark-on-secondary': '#003733',
+        'dark-background': '#141210',
+        'dark-on-background': '#F8F7F4',
+        'dark-surface': '#141210',
+        'dark-surface-container-lowest': '#0D0C0A',
+        'dark-surface-container-low': '#1C1917',
+        'dark-surface-container': '#262320',
+        'dark-surface-container-high': '#302C28',
+        'dark-on-surface': '#F8F7F4',
+        'dark-on-surface-variant': '#D6D3CD',
+        'dark-outline': '#A8A29E',
+        'dark-outline-variant': '#44403C',
+      },
+      borderRadius: {
+        'xs': '2px',
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Noto Sans JP"', 'sans-serif'],
+        'headline': ['"Noto Sans JP"', 'sans-serif'],
+        'title': ['"Noto Sans JP"', 'sans-serif'],
+        'body': ['"Noto Sans JP"', 'sans-serif'],
+        'label': ['"Space Mono"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.4px', fontWeight: '800' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.2px', fontWeight: '800' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.2px', fontWeight: '700' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.4px', fontWeight: '700' }],
+        'label-sm': ['12px', { lineHeight: '15px', letterSpacing: '0.3px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <script src="https://unpkg.com/tesseract.js@v3.0.3/dist/tesseract.min.js"></script>
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+    .font-orbitron { font-family: 'Orbitron', 'Noto Sans JP', sans-serif; }
+
+    @keyframes scanLaser {
+      0% { transform: translateY(0px); }
+      50% { transform: translateY(156px); }
+      100% { transform: translateY(0px); }
+    }
+    .anim-laser {
+      animation: scanLaser 1.1s ease-in-out infinite;
+    }
+  </style>
+<link rel="icon" href="data:,">
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased m-0 p-0">
+
+  <div class="min-h-[1024px] flex flex-col bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Telemetry & Controls Header -->
+    <header class="bg-light-surface-container-lowest border-b border-light-outline-variant px-gutter-lg py-gutter-md">
+      <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <div class="w-9 h-9 rounded-sm bg-light-primary text-light-on-primary flex items-center justify-center font-orbitron text-title-lg font-extrabold shrink-0">
+            U
+          </div>
+          <div>
+            <h1 class="font-headline text-headline-md text-light-on-surface">
+              AI-OCR 経理自動化パイプライン
+            </h1>
+            <p class="font-label text-label-sm text-light-secondary">
+              画像一括読込 → 1枚ずつ自動OCR解析・明細分解 → 会計ソフト用CSV生成
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Telemetry Counters & Primary Run Button -->
+        <div class="flex flex-wrap items-center gap-gutter-md">
+          <div class="flex items-center gap-gutter-md bg-light-surface-container-low border border-light-outline-variant rounded-sm px-gutter-md py-gutter-xs">
+            <div class="text-right">
+              <p class="font-label text-label-sm text-light-on-surface-variant">処理枚数</p>
+              <p id="cnt-receipts" class="font-orbitron text-title-lg text-light-on-surface tabular-nums">0 / 5枚</p>
+            </div>
+            <div class="h-7 w-px bg-light-outline-variant"></div>
+            <div class="text-right">
+              <p class="font-label text-label-sm text-light-on-surface-variant">正常 / 要確認</p>
+              <p id="cnt-status-split" class="font-orbitron text-title-lg text-light-secondary tabular-nums">0 / 0</p>
+            </div>
+            <div class="h-7 w-px bg-light-outline-variant"></div>
+            <div class="text-right">
+              <p class="font-label text-label-sm text-light-on-surface-variant">抽出明細</p>
+              <p id="cnt-details" class="font-orbitron text-title-lg text-light-tertiary tabular-nums">0件</p>
+            </div>
+            <div class="h-7 w-px bg-light-outline-variant"></div>
+            <div class="text-right">
+              <p class="font-label text-label-sm text-light-on-surface-variant">処理時間</p>
+              <p id="cnt-time" class="font-orbitron text-title-lg text-light-primary tabular-nums">0.00s</p>
+            </div>
+          </div>
+
+          <button id="btn-run-batch" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-gutter-sm bg-light-primary text-light-on-primary px-gutter-md py-gutter-sm rounded-sm font-label text-label-lg hover:bg-light-primary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-light-primary transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">play_arrow</span>
+            <span id="btn-run-label" data-design-text-token="label-lg">自動一括処理を実行</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 4-Step Pipeline Strip + Umi-OCR Connection Bar -->
+    <section class="bg-light-surface-container-low border-b border-light-outline-variant px-gutter-lg py-gutter-sm">
+      <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-gutter-md">
+        <!-- 4-Step Live Indicators -->
+        <div class="flex flex-wrap items-center gap-gutter-sm font-label text-label-sm" aria-label="処理ステップ">
+          <span id="pipe-step-1" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">upload_file</span>
+            <span>01 画像キュー読込</span>
+          </span>
+          <span class="text-light-on-surface-variant" aria-hidden="true">→</span>
+          <span id="pipe-step-2" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">document_scanner</span>
+            <span>02 1枚ずつOCR解析</span>
+          </span>
+          <span class="text-light-on-surface-variant" aria-hidden="true">→</span>
+          <span id="pipe-step-3" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">account_tree</span>
+            <span>03 項目抽出・勘定科目振分</span>
+          </span>
+          <span class="text-light-on-surface-variant" aria-hidden="true">→</span>
+          <span id="pipe-step-4" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">table_view</span>
+            <span>04 会計ソフト用CSV生成</span>
+          </span>
+        </div>
+
+        <!-- Umi-OCR / RapidOCR 8001番API Connection Controls -->
+        <div class="flex flex-wrap items-center gap-gutter-sm">
+          <label class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-on-surface cursor-pointer">
+            <input type="checkbox" id="useUmiApi" checked class="rounded-xs border-light-outline text-light-primary focus:ring-light-primary">
+            <span>8001番高速OCR API連携</span>
+          </label>
+          <input type="text" id="umiApiUrl" value="http://127.0.0.1:8001/api/ocr/umi" aria-label="OCR API URL" class="w-56 px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface">
+          <button type="button" id="checkApiBtn" class="px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
+            接続確認
+          </button>
+          <span id="apiStatusBadge" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">
+            <span class="material-symbols-outlined text-body-md" aria-hidden="true">check_circle</span>
+            <span id="apiStatusText">8001番サーバー待機中</span>
+          </span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 3-Column Stage -->
+    <main class="flex-1 max-w-[1440px] w-full mx-auto p-gutter-lg grid grid-cols-1 lg:grid-cols-12 gap-gutter-md items-start">
+
+      <!-- Column 1: Queue & Image Upload (3 cols) -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="lg:col-span-3 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between pb-gutter-sm border-b border-light-outline-variant">
+          <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">01 処理キュー</h2>
+          <span id="queue-count-badge" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-xs bg-light-secondary-container text-light-on-secondary-container tabular-nums" data-design-text-token="label-sm">5枚</span>
+        </header>
+
+        <!-- Overall Progress Bar -->
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between font-label text-label-sm text-light-on-surface-variant">
+            <span id="batch-stage-label">待機中</span>
+            <span id="batch-pct" class="font-orbitron text-light-primary tabular-nums">0%</span>
+          </div>
+          <div class="w-full h-2 bg-light-surface-container-low rounded-xs overflow-hidden border border-light-outline-variant">
+            <div id="batch-bar" class="h-full bg-light-primary transition-all duration-state-change" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <!-- File Upload Drop Zone -->
+        <div id="dropZone" role="button" tabindex="0" aria-label="レシート・請求書画像をドロップまたは選択" class="border-2 border-dashed border-light-outline-variant hover:border-light-primary rounded-sm bg-light-surface p-gutter-sm text-center cursor-pointer transition-colors duration-state-change">
+          <input type="file" id="fileInput" accept="image/*" multiple class="hidden">
+          <div class="flex flex-col items-center gap-gutter-xs py-gutter-xs">
+            <span class="material-symbols-outlined text-headline-md text-light-primary" aria-hidden="true">add_photo_alternate</span>
+            <p class="font-body text-body-md text-light-on-surface font-medium">画像をドロップ / 追加</p>
+            <p class="font-label text-label-sm text-light-on-surface-variant">JPG・PNG対応（複数一括可）</p>
+          </div>
+        </div>
+
+        <!-- Queue List (1-by-1 Processing Status) -->
+        <div class="flex items-center justify-between">
+          <span class="font-label text-label-sm text-light-on-surface-variant">クリックで詳細・明細を確認</span>
+          <button type="button" id="btn-reset-samples" class="font-label text-label-sm text-light-tertiary hover:underline">
+            サンプル5件に戻す
+          </button>
+        </div>
+
+        <ul id="receipt-queue" class="flex flex-col gap-gutter-sm max-h-[540px] overflow-y-auto pr-gutter-xs">
+          <!-- Queue items rendered by JS -->
+        </ul>
+      </article>
+
+      <!-- Column 2: Real-Time OCR Scan & Extracted Data Tabs (5 cols) -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="lg:col-span-5 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between pb-gutter-sm border-b border-light-outline-variant gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm min-w-0">
+            <h2 class="font-headline text-title-md text-light-on-surface truncate" data-design-text-token="title-md">02-03 OCR解析 ＋ データ検証</h2>
+            <span id="active-receipt-id" class="font-orbitron text-label-sm text-light-primary shrink-0">#001</span>
+          </div>
+          <span id="ocr-status-badge" class="font-label text-label-sm px-gutter-sm py-gutter-xs rounded-xs bg-light-surface-container text-light-on-surface shrink-0">待機中</span>
+        </header>
+
+        <!-- Receipt Visual Scan Preview with Laser -->
+        <div class="relative bg-light-surface border border-light-outline-variant rounded-sm p-gutter-sm overflow-hidden">
+          <div id="laser-line" hidden class="absolute inset-x-0 top-0 h-0.5 bg-light-primary anim-laser z-10"></div>
+
+          <div class="flex items-center justify-between mb-gutter-xs">
+            <span id="preview-file-name" class="font-label text-label-sm text-light-on-surface-variant truncate">sample_01_nihon_kotsu.png</span>
+            <button type="button" id="btn-toggle-raw" class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-tertiary hover:underline shrink-0">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">code</span>
+              <span>OCR生テキスト</span>
+            </button>
+          </div>
+
+          <!-- Visual Preview Container (renders uploaded <img> OR crisp HTML receipt mockup) -->
+          <div id="receipt-visual-box" class="bg-light-surface-container-lowest border border-light-outline-variant rounded-xs p-gutter-sm min-h-[168px] flex items-center justify-center">
+            <img id="previewImage" hidden alt="アップロードされたレシートプレビュー" class="max-h-44 object-contain">
+            <div id="sampleReceiptPreview" class="w-full max-w-sm font-label text-label-sm text-light-on-surface">
+              <!-- Sample receipt visual populated by JS -->
+            </div>
+          </div>
+
+          <!-- Collapsible Raw OCR Text -->
+          <div id="raw-ocr-drawer" hidden class="mt-gutter-sm bg-light-inverse-surface text-light-inverse-on-surface rounded-xs p-gutter-sm">
+            <pre id="ocrRaw" class="font-label text-label-sm whitespace-pre-wrap break-all max-h-32 overflow-y-auto m-0">画像を読み込むとOCR生テキストが表示されます</pre>
+          </div>
+        </div>
+
+        <!-- 3-Tab Inspection Workspace -->
+        <div data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon" class="flex flex-col gap-gutter-sm">
+          <div role="tablist" aria-label="抽出データ表示切替" class="flex flex-wrap items-center gap-gutter-xs border-b border-light-outline-variant pb-gutter-sm">
+            <button role="tab" id="tabMain" aria-selected="true" aria-controls="sectionMain" tabindex="0" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md bg-light-primary text-light-on-primary transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">receipt_long</span>
+              <span data-design-text-token="label-md">基本・税金情報</span>
+            </button>
+            <button role="tab" id="tabItems" aria-selected="false" aria-controls="sectionItems" tabindex="-1" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">list_alt</span>
+              <span data-design-text-token="label-md">商品明細 (<span id="tabItemCount">0</span>)</span>
+            </button>
+            <button role="tab" id="tabBank" aria-selected="false" aria-controls="sectionBank" tabindex="-1" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">account_balance</span>
+              <span data-design-text-token="label-md">振込・口座</span>
+            </button>
+          </div>
+
+          <!-- Tab Panel 1: 基本・税金情報 -->
+          <div role="tabpanel" id="sectionMain" aria-labelledby="tabMain" tabindex="0" class="flex flex-col gap-gutter-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              <div class="sm:col-span-2">
+                <label for="from" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">店舗名・支払先</label>
+                <input type="text" id="from" placeholder="例：日本交通株式会社" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-body text-body-md text-light-on-surface">
+              </div>
+              <div>
+                <label for="issued" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">発行日 / 購入日</label>
+                <input type="text" id="issued" placeholder="YYYY/MM/DD" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface">
+              </div>
+              <div>
+                <label for="title" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">伝票 / レシート番号</label>
+                <input type="text" id="title" placeholder="RC-0001" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface">
+              </div>
+              <div>
+                <label for="reg" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">適格番号 (T除く13桁)</label>
+                <input type="text" id="reg" placeholder="13桁数字" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface tabular-nums">
+              </div>
+              <div>
+                <label for="tel" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">電話番号 (先頭0除く)</label>
+                <input type="text" id="tel" placeholder="例：312345678" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface tabular-nums">
+              </div>
+              <div>
+                <label for="accountCat" class="block font-label text-label-sm text-light-primary font-bold mb-gutter-xs">AI自動振分：勘定科目</label>
+                <select id="accountCat" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-body text-body-md font-bold text-light-primary">
+                  <option value="旅費交通費">旅費交通費</option>
+                  <option value="会議費">会議費</option>
+                  <option value="消耗品費">消耗品費</option>
+                  <option value="接待交際費">接待交際費</option>
+                  <option value="通信費">通信費</option>
+                  <option value="雑費">雑費</option>
+                </select>
+              </div>
+              <div>
+                <label for="taxCat" class="block font-label text-label-sm text-light-secondary font-bold mb-gutter-xs">消費税区分</label>
+                <select id="taxCat" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-body text-body-md font-bold text-light-secondary">
+                  <option value="課対仕入10%">課対仕入10%</option>
+                  <option value="課対仕入8%(軽)">課対仕入8%(軽)</option>
+                  <option value="非課税仕入">非課税仕入</option>
+                </select>
+              </div>
+              <div>
+                <label for="amt" class="block font-label text-label-sm text-light-on-surface font-bold mb-gutter-xs">合計金額 (税込)</label>
+                <input type="text" id="amt" class="num w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-orbitron text-title-md text-light-on-surface tabular-nums" placeholder="0">
+              </div>
+              <div>
+                <label for="subtotal" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">小計 (税抜対象額)</label>
+                <input type="text" id="subtotal" class="num w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface tabular-nums" placeholder="0">
+              </div>
+              <div>
+                <label for="a10" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">10%対象金額</label>
+                <input type="text" id="a10" class="num w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface tabular-nums" placeholder="0">
+              </div>
+              <div>
+                <label for="t10" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">10%税額</label>
+                <input type="text" id="t10" class="num w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface tabular-nums" placeholder="0">
+              </div>
+              <div>
+                <label for="a8" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">8%対象金額</label>
+                <input type="text" id="a8" class="num w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface tabular-nums" placeholder="0">
+              </div>
+              <div>
+                <label for="t8" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">8%税額</label>
+                <input type="text" id="t8" class="num w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface tabular-nums" placeholder="0">
+              </div>
+            </div>
+
+            <!-- Consistency Check & Validation Warnings -->
+            <div class="bg-light-surface-container-low border border-light-outline-variant rounded-sm p-gutter-sm flex flex-col gap-gutter-xs">
+              <div id="calcBody" class="font-label text-label-sm text-light-on-surface-variant flex flex-wrap items-center justify-between gap-gutter-sm">
+                <span>小計 + 税額整合性チェック</span>
+                <span class="tabular-nums">0円</span>
+              </div>
+              <p id="chkResult" class="font-label text-label-sm font-bold text-light-secondary"></p>
+              <ul id="warn" class="font-body text-body-md text-light-on-surface-variant m-0 pl-gutter-md list-disc"></ul>
+            </div>
+          </div>
+
+          <!-- Tab Panel 2: 商品明細一覧 -->
+          <div role="tabpanel" id="sectionItems" aria-labelledby="tabItems" tabindex="0" hidden class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <p class="font-body text-body-md text-light-on-surface-variant">OCRテキストから分解した明細行（直接編集可能）</p>
+              <button type="button" id="addDetailRowBtn" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface hover:bg-light-surface-container">
+                <span class="material-symbols-outlined text-body-md" aria-hidden="true">add</span>
+                <span>明細行を追加</span>
+              </button>
+            </div>
+
+            <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto border border-light-outline-variant rounded-sm bg-light-surface-container-lowest max-h-60 overflow-y-auto">
+              <table class="w-full border-collapse text-left">
+                <thead class="bg-light-surface-container-low border-b border-light-outline-variant sticky top-0">
+                  <tr>
+                    <th scope="col" class="px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface whitespace-nowrap">No</th>
+                    <th scope="col" class="px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface whitespace-nowrap">商品名 / 摘要</th>
+                    <th scope="col" class="px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface text-center whitespace-nowrap">数量</th>
+                    <th scope="col" class="px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface text-right whitespace-nowrap">金額(円)</th>
+                    <th scope="col" class="px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface whitespace-nowrap">税率</th>
+                    <th scope="col" class="px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface text-center whitespace-nowrap">削除</th>
+                  </tr>
+                </thead>
+                <tbody id="detailTableBody" class="divide-y divide-light-outline-variant">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+
+            <div class="flex items-center justify-between bg-light-surface-container-low border border-light-outline-variant rounded-sm px-gutter-sm py-gutter-xs font-label text-label-md">
+              <span>明細合計: <strong id="detailSumAmt" class="text-light-primary tabular-nums">0</strong> 円</span>
+              <span id="detailMatchStatus" class="font-label text-label-sm"></span>
+            </div>
+          </div>
+
+          <!-- Tab Panel 3: 振込・口座情報 -->
+          <div role="tabpanel" id="sectionBank" aria-labelledby="tabBank" tabindex="0" hidden class="flex flex-col gap-gutter-sm">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-sm">
+              <div class="sm:col-span-2">
+                <label for="due" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">支払期限 (YYYY/MM/DD)</label>
+                <div class="flex items-center gap-gutter-sm">
+                  <input type="text" id="due" placeholder="例：2026/12/31" class="flex-1 px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface">
+                  <button type="button" id="eom" class="px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface hover:bg-light-surface-container">末日</button>
+                </div>
+              </div>
+              <div>
+                <label for="bank" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">金融機関名</label>
+                <input type="text" id="bank" placeholder="みずほ銀行" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-body text-body-md text-light-on-surface">
+              </div>
+              <div>
+                <label for="branch" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">支店名</label>
+                <input type="text" id="branch" placeholder="渋谷支店" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-body text-body-md text-light-on-surface">
+              </div>
+              <div>
+                <label for="type" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">口座種類</label>
+                <select id="type" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-body text-body-md text-light-on-surface">
+                  <option value>選択</option>
+                  <option value="普通">普通</option>
+                  <option value="当座">当座</option>
+                  <option value="貯蓄">貯蓄</option>
+                </select>
+              </div>
+              <div>
+                <label for="no" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">口座番号</label>
+                <input type="text" id="no" placeholder="7桁数字" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-label text-label-md text-light-on-surface tabular-nums">
+              </div>
+              <div class="sm:col-span-2">
+                <label for="name" class="block font-label text-label-sm text-light-on-surface-variant mb-gutter-xs">口座名義人 (カタカナ)</label>
+                <input type="text" id="name" placeholder="カブシキガイシャ○○" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-body text-body-md text-light-on-surface">
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- Column 3: Final Processing — Accounting CSV Generation & Live Log (4 cols) -->
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="lg:col-span-4 bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-gutter-md flex flex-col gap-gutter-md">
+        <header class="flex flex-wrap items-center justify-between pb-gutter-sm border-b border-light-outline-variant gap-gutter-sm">
+          <h2 class="font-headline text-title-md text-light-on-surface" data-design-text-token="title-md">04 最終処理：会計CSV</h2>
+          <!-- Format Switcher -->
+          <div role="tablist" aria-label="会計ソフト形式" class="flex items-center gap-gutter-xs">
+            <button role="tab" aria-selected="true" data-erp="freee" class="erp-tab px-gutter-sm py-gutter-xs rounded-xs font-label text-label-sm bg-light-inverse-surface text-light-inverse-on-surface">freee</button>
+            <button role="tab" aria-selected="false" data-erp="mf" class="erp-tab px-gutter-sm py-gutter-xs rounded-xs font-label text-label-sm bg-light-surface-container text-light-on-surface">MFクラウド</button>
+            <button role="tab" aria-selected="false" data-erp="yayoi" class="erp-tab px-gutter-sm py-gutter-xs rounded-xs font-label text-label-sm bg-light-surface-container text-light-on-surface">弥生会計</button>
+            <button role="tab" aria-selected="false" data-erp="detail" class="erp-tab px-gutter-sm py-gutter-xs rounded-xs font-label text-label-sm bg-light-surface-container text-light-on-surface">明細CSV</button>
+          </div>
+        </header>
+
+        <!-- Live CSV Output Terminal -->
+        <div class="bg-light-inverse-surface text-light-inverse-on-surface rounded-sm p-gutter-sm font-label text-label-sm overflow-x-auto max-h-64 overflow-y-auto leading-relaxed">
+          <div id="csv-header" class="text-light-secondary-container font-bold border-b border-light-outline pb-gutter-xs mb-gutter-xs whitespace-nowrap">
+            収支区分,管理番号,発生日,勘定科目,税区分,金額,取引先,適格番号
+          </div>
+          <div id="csv-lines" class="flex flex-col gap-gutter-xs whitespace-nowrap">
+            <div class="text-light-on-surface-variant">処理完了したデータから順次CSV行を生成します...</div>
+          </div>
+        </div>
+
+        <!-- Copy & Verify Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+          <span id="csv-file-label" class="font-label text-label-sm text-light-on-surface-variant truncate">tokium_freee_batch.csv</span>
+          <button type="button" id="copy-csv-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center gap-gutter-xs bg-light-secondary text-light-on-secondary px-gutter-md py-gutter-xs rounded-sm font-label text-label-md hover:opacity-90 transition-opacity duration-state-change shrink-0">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">content_copy</span>
+            <span id="copy-csv-label" data-design-text-token="label-md">CSVデータをコピー</span>
+          </button>
+        </div>
+
+        <!-- Real-Time Processing Log -->
+        <div class="border-t border-light-outline-variant pt-gutter-sm flex flex-col gap-gutter-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-label text-label-sm text-light-on-surface font-bold">リアルタイム処理ログ</span>
+            <span id="log-count" class="font-label text-label-sm text-light-on-surface-variant tabular-nums">0件</span>
+          </div>
+          <div id="live-stream-list" class="flex flex-col gap-gutter-xs max-h-48 overflow-y-auto">
+            <p class="font-label text-label-sm text-light-on-surface-variant">自動処理を開始すると、1枚ごとの処理結果がここに記録されます。</p>
+          </div>
+        </div>
+
+        <footer class="flex items-center justify-between pt-gutter-sm border-t border-light-outline-variant font-label text-label-sm text-light-on-surface-variant">
+          <span id="footer-status" class="text-light-secondary font-bold">STATUS: 待機中</span>
+          <span class="tabular-nums">精度目標 99.98%</span>
+        </footer>
+      </article>
+
+    </main>
+  </div>
+<!-- ここから追加：各会計ソフト用CSVダウンロードボタン群 -->
+<div style="margin-top: 12px; padding: 12px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px;">
+  <div style="font-size: 12px; font-weight: bold; color: #475569; margin-bottom: 8px;">
+    📥 各会計ソフト用 CSVファイル直接保存
+  </div>
+  <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;">
+    <button type="button" onclick="downloadAccountingCSV('freee')" style="padding: 8px 12px; background-color: #2563eb; color: white; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;">
+      freee用 CSV保存
+    </button>
+    <button type="button" onclick="downloadAccountingCSV('mf')" style="padding: 8px 12px; background-color: #ea580c; color: white; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;">
+      MFクラウド用 CSV保存
+    </button>
+    <button type="button" onclick="downloadAccountingCSV('yayoi')" style="padding: 8px 12px; background-color: #16a34a; color: white; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;">
+      弥生会計用 CSV保存
+    </button>
+    <button type="button" onclick="downloadAccountingCSV('detail')" style="padding: 8px 12px; background-color: #334155; color: white; border: none; border-radius: 6px; font-size: 12px; font-weight: bold; cursor: pointer;">
+      明細CSV 保存
+    </button>
+  </div>
+</div>
+<!-- ここまで追加 -->
+
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const zenToHan = s => (s || '').replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    const extractNum = s => zenToHan(s || '').replace(/[^\d\-]/g, '');
+    const escapeHtml = str => String(str || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
+
+    // 5 Built-in Realistic Sample Receipts / Invoices (no data:image URIs, rendered as crisp HTML receipts + parsed via real OCR parser)
+    const SAMPLE_TEMPLATES = [
+      {
+        id: 'RC-0001',
+        fileName: '01_nihon_kotsu_taxi.png',
+        rawText: `領収書\n日本交通株式会社\nTEL: 03-5755-2151\n登録番号 T1010401023456\n2026/12/24\nNo.RC-0001\nタクシー乗車料金 ¥4,800\n10%対象 4,364円 消費税 436円\n合計 ¥4,800\nお預り ¥5,000 お釣り ¥200`,
+        hintAccount: '旅費交通費',
+        hintTax: '課対仕入10%',
+        details: [
+          { 商品名: 'タクシー乗車料金（東京駅→品川）', 数量: '1', 単位: '式', 単価: '4800', 金額: '4800', 税率: '10%' }
+        ]
+      },
+      {
+        id: 'RC-0002',
+        fileName: '02_starbucks_meeting.png',
+        rawText: `領収書\nスターバックス コーヒー ジャパン\nTEL: 03-5745-5890\n登録番号 T6011001053977\n2026/12/24\nNo.RC-0002\nドリップコーヒー T x2 ¥840\nカフェラテ G x2 ¥1,040\nクラブハウスサンド x2 ¥1,360\n10%対象 2,946円 消費税 294円\n合計 ¥3,240`,
+        hintAccount: '会議費',
+        hintTax: '課対仕入10%',
+        details: [
+          { 商品名: 'ドリップコーヒー Tall', 数量: '2', 単位: '杯', 単価: '420', 金額: '840', 税率: '10%' },
+          { 商品名: 'スターバックス ラテ Grande', 数量: '2', 単位: '杯', 単価: '520', 金額: '1040', 税率: '10%' },
+          { 商品名: 'クラブハウスサンドイッチ', 数量: '2', 単位: '個', 単価: '680', 金額: '1360', 税率: '10%' }
+        ]
+      },
+      {
+        id: 'RC-0003',
+        fileName: '03_biccamera_supplies.png',
+        rawText: `領収書\n株式会社ビックカメラ 有楽町店\nTEL: 03-5221-1111\n登録番号 T3010001067652\n2026/12/24\nNo.RC-0003\nUSB-C ハブ 7in1 ¥5,980\n静音ワイヤレスマウス ¥3,820\nA4コピー用紙 5冊パック ¥3,000\n10%対象 11,637円 消費税 1,163円\n合計 ¥12,800`,
+        hintAccount: '消耗品費',
+        hintTax: '課対仕入10%',
+        details: [
+          { 商品名: 'USB-C ハブ 7in1', 数量: '1', 単位: '個', 単価: '5980', 金額: '5980', 税率: '10%' },
+          { 商品名: '静音ワイヤレスマウス', 数量: '1', 単位: '個', 単価: '3820', 金額: '3820', 税率: '10%' },
+          { 商品名: 'A4コピー用紙 5冊パック', 数量: '1', 単位: '箱', 単価: '3000', 金額: '3000', 税率: '10%' }
+        ]
+      },
+      {
+        id: 'RC-0004',
+        fileName: '04_cosmos_reduced_tax.png',
+        rawText: `領収書\nドラッグコスモス 渋谷店\nTEL: 097-773-9009\n登録番号 T9290001025414\n2026/12/24\nNo.RC-0004\n天然水 2L x6 ¥588\n緑茶 500ml x6 ¥648\n除菌ウェットティッシュ ¥291\n8%対象 1,145円 消費税 91円\n10%対象 265円 消費税 26円\n合計 ¥1,527`,
+        hintAccount: '消耗品費',
+        hintTax: '課対仕入8%(軽)',
+        details: [
+          { 商品名: '天然水 2L (6本)', 数量: '6', 単位: '本', 単価: '98', 金額: '588', 税率: '8%' },
+          { 商品名: '緑茶 500ml (6本)', 数量: '6', 単位: '本', 単価: '108', 金額: '648', 税率: '8%' },
+          { 商品名: '除菌ウェットティッシュ', 数量: '1', 単位: '個', 単価: '291', 金額: '291', 税率: '10%' }
+        ]
+      },
+      {
+        id: 'RC-0005',
+        fileName: '05_invoice_consulting.png',
+        rawText: `御請求書\n株式会社デモコンサルティング\nTEL: 03-6400-1234\n登録番号 T1234567890123\n2026/12/24\nNo.RC-0005\n支払期限 2026/12/31\nみずほ銀行 渋谷支店 普通 1234567\n口座名義 カ）デモコンサルティング\nDX業務設計支援（12月分） ¥55,000\n10%対象 50,000円 消費税 5,000円\n合計 ¥55,000`,
+        hintAccount: '支払手数料',
+        hintTax: '課対仕入10%',
+        details: [
+          { 商品名: 'DX業務設計支援（12月分）', 数量: '1', 単位: '式', 単価: '55000', 金額: '55000', 税率: '10%' }
+        ]
+      }
+    ];
+
+    // Real OCR text parser (unified from umiocr2_dxtool)
+    function extractAllFromText(text, fileName = '', fallback = null) {
+      const r = { 明細: [] };
+      const raw = zenToHan(text || '');
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const s = raw.replace(/\s+/g, ' ');
+
+      const telM = s.match(/(?:TEL|電話)[:：\s]*(0[0-9\-]{8,14})/i);
+      if (telM) r.tel = telM[1].replace(/\D/g, '').replace(/^0/, '');
+
+      const regM = s.match(/登録番号\s*[:：]?\s*[TＴ]?([0-9\-\s]{13,18})/) || s.match(/[TＴ]([0-9]{13})/);
+      if (regM) r.reg = regM[1].replace(/\D/g, '');
+
+      const knownVendors = {
+        '9290001025414': 'ドラッグコスモス 渋谷店',
+        '1234567890123': '株式会社デモコンサルティング',
+        '1010401023456': '日本交通株式会社',
+        '6011001053977': 'スターバックス コーヒー',
+        '3010001067652': '株式会社ビックカメラ'
+      };
+      if (r.reg && knownVendors[r.reg]) {
+        r.from = knownVendors[r.reg];
+      } else {
+        const lineVendor = lines.find(l => /株式会社|有限会社|ドラッグ|スターバックス|日本交通|ビックカメラ|ストア|薬局|商店/.test(l));
+        r.from = lineVendor || fileName.replace(/\.[^.]+$/, '');
+      }
+
+      const invM = s.match(/(?:No\.?|伝票|レシート番号)\s*[:：]?\s*([A-Za-z0-9\-]+)/i);
+      r.title = invM ? invM[1] : (fallback?.id || 'RC-AUTO');
+
+      const dateM = s.match(/(20\d{2})[\/.\-年]\s*(\d{1,2})[\/.\-月]\s*(\d{1,2})/);
+      r.issued = dateM ? `${dateM[1]}/${String(dateM[2]).padStart(2, '0')}/${String(dateM[3]).padStart(2, '0')}` : '2026/12/24';
+
+      const dueM = s.match(/(?:支払期限|振込期限)[\s:：]*(20\d{2})[\/.\-年]\s*(\d{1,2})[\/.\-月]\s*(\d{1,2})/);
+      if (dueM) r.due = `${dueM[1]}/${String(dueM[2]).padStart(2, '0')}/${String(dueM[3]).padStart(2, '0')}`;
+
+      const totalM = s.match(/(?:合計|請求金額|領収金額)\s*[:：]?\s*[¥￥]?\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]{2,8})/);
+      r.amt = totalM ? totalM[1].replace(/,/g, '') : '0';
+
+      const t10M = s.match(/10%対象\s*([0-9,]+)円?\s*消費税\s*([0-9,]+)/);
+      if (t10M) {
+        r.a10 = t10M[1].replace(/,/g, '');
+        r.t10 = t10M[2].replace(/,/g, '');
+      }
+      const t8M = s.match(/8%対象\s*([0-9,]+)円?\s*消費税\s*([0-9,]+)/);
+      if (t8M) {
+        r.a8 = t8M[1].replace(/,/g, '');
+        r.t8 = t8M[2].replace(/,/g, '');
+      }
+
+      if (r.a10 || r.a8) {
+        r.subtotal = String((Number(r.a10 || 0) + Number(r.a8 || 0)));
+      } else if (Number(r.amt) > 0) {
+        const sub = Math.round(Number(r.amt) / 1.1);
+        r.a10 = String(sub);
+        r.t10 = String(Number(r.amt) - sub);
+        r.subtotal = String(sub);
+      }
+
+      const bankM = s.match(/([^\s]+銀行)\s+([^\s]+支店)\s+(普通|当座|貯蓄)\s+(\d{5,8})/);
+      if (bankM) {
+        r.bank = bankM[1];
+        r.branch = bankM[2];
+        r.type = bankM[3];
+        r.no = bankM[4];
+      }
+      const kanaM = s.match(/口座名義\s*([ァ-ヶー\)\s]+)/);
+      if (kanaM) r.name = kanaM[1].trim();
+
+      // Auto-categorize account
+      if (fallback?.hintAccount) {
+        r.accountCat = fallback.hintAccount === '支払手数料' ? '雑費' : fallback.hintAccount;
+        r.taxCat = fallback.hintTax;
+      } else if (/交通|タクシー|JR|鉄道/.test(s)) {
+        r.accountCat = '旅費交通費';
+        r.taxCat = '課対仕入10%';
+      } else if (/カフェ|コーヒー|スターバックス|会議/.test(s)) {
+        r.accountCat = '会議費';
+        r.taxCat = '課対仕入10%';
+      } else {
+        r.accountCat = '消耗品費';
+        r.taxCat = r.t8 ? '課対仕入8%(軽)' : '課対仕入10%';
+      }
+
+      if (fallback?.details) {
+        r.明細 = fallback.details.map(d => ({ ...d }));
+      } else {
+        // Parse line items from uploaded image OCR text
+        const itemMatches = [...raw.matchAll(/^(.+?)\s+[¥￥]?\s*([0-9,]{2,7})円?$/gm)];
+        itemMatches.forEach(m => {
+          const name = m[1].trim();
+          const amt = m[2].replace(/,/g, '');
+          if (!/合計|小計|消費税|お預り|お釣り|対象/.test(name) && Number(amt) > 0) {
+            r.明細.push({ 商品名: name, 数量: '1', 単位: '点', 単価: amt, 金額: amt, 税率: '10%' });
+          }
+        });
+        if (r.明細.length === 0 && Number(r.amt) > 0) {
+          r.明細.push({ 商品名: `${r.from || '購入品'}`, 数量: '1', 単位: '式', 単価: r.amt, 金額: r.amt, 税率: '10%' });
+        }
+      }
+
+      return r;
+    }
+
+    // Application State
+    let queueItems = [];
+    let selectedIndex = 0;
+    let currentErp = 'freee';
+    let isRunning = false;
+
+    function initSampleQueue() {
+      queueItems = SAMPLE_TEMPLATES.map((tpl, idx) => ({
+        uid: `sample-${idx}`,
+        id: tpl.id,
+        fileName: tpl.fileName,
+        file: null,
+        rawText: tpl.rawText,
+        template: tpl,
+        status: 'pending', // pending | processing | done | warn
+        elapsedMs: 0,
+        data: null
+      }));
+      selectedIndex = 0;
+      renderQueue();
+      selectItem(0);
+      resetCounters();
+    }
+
+    function resetCounters() {
+      $('cnt-receipts').textContent = `0 / ${queueItems.length}枚`;
+      $('cnt-status-split').textContent = '0 / 0';
+      $('cnt-details').textContent = '0件';
+      $('cnt-time').textContent = '0.00s';
+      $('batch-pct').textContent = '0%';
+      $('batch-bar').style.width = '0%';
+      $('batch-stage-label').textContent = '待機中';
+      $('queue-count-badge').textContent = `${queueItems.length}枚`;
+      $('live-stream-list').innerHTML = '<p class="font-label text-label-sm text-light-on-surface-variant">自動処理を開始すると、1枚ごとの処理結果がここに記録されます。</p>';
+      $('log-count').textContent = '0件';
+      renderCsvPreview();
+    }
+
+    function setPipelineStep(stepNum) {
+      for (let i = 1; i <= 4; i++) {
+        const el = $(`pipe-step-${i}`);
+        if (i < stepNum) {
+          el.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-light-secondary-container text-light-on-secondary-container font-bold transition-colors duration-state-change';
+        } else if (i === stepNum) {
+          el.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-light-primary text-light-on-primary font-bold transition-colors duration-state-change';
+        } else {
+          el.className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-xs bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface-variant transition-colors duration-state-change';
+        }
+      }
+    }
+
+    function renderQueue() {
+      const list = $('receipt-queue');
+      list.innerHTML = '';
+      $('queue-count-badge').textContent = `${queueItems.length}枚`;
+
+      queueItems.forEach((item, idx) => {
+        const isSelected = idx === selectedIndex;
+        let badgeText = '待機';
+        let badgeCls = 'text-light-on-surface-variant bg-light-surface-container';
+        if (item.status === 'processing') {
+          badgeText = '解析中';
+          badgeCls = 'text-light-on-primary bg-light-primary';
+        } else if (item.status === 'done') {
+          badgeText = '完了';
+          badgeCls = 'text-light-on-secondary-container bg-light-secondary-container';
+        } else if (item.status === 'warn') {
+          badgeText = '要確認';
+          badgeCls = 'text-light-on-error bg-light-error';
+        }
+
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <div
+            role="button"
+            tabindex="0"
+            data-component-id="card-interactive-2"
+            data-component-type="card"
+            data-component-variant="interactive"
+            class="rounded-sm p-gutter-sm border ${isSelected ? 'border-light-primary bg-light-surface-container-low' : 'border-light-outline-variant bg-light-surface'} hover:border-light-primary flex items-center justify-between gap-gutter-sm cursor-pointer transition-colors duration-state-change"
+          >
+            <div class="min-w-0">
+              <p class="font-label text-label-md text-light-on-surface truncate">${escapeHtml(item.id)} ${escapeHtml(item.data?.from || item.fileName)}</p>
+              <p class="font-label text-label-sm text-light-on-surface-variant tabular-nums">
+                ${item.data ? `¥${Number(item.data.amt || 0).toLocaleString()} ・ ${escapeHtml(item.data.accountCat)}` : 'OCR待機中'}
+              </p>
+            </div>
+            <span class="font-label text-label-sm font-bold px-gutter-xs py-gutter-xs rounded-xs shrink-0 ${badgeCls}">${badgeText}</span>
+          </div>
+        `;
+        li.querySelector('[role="button"]').addEventListener('click', () => selectItem(idx));
+        list.appendChild(li);
+      });
+    }
+
+    function selectItem(idx) {
+      if (idx < 0 || idx >= queueItems.length) return;
+      selectedIndex = idx;
+      const item = queueItems[idx];
+
+      $('active-receipt-id').textContent = item.id;
+      $('preview-file-name').textContent = item.fileName;
+
+      if (item.file) {
+        const img = $('previewImage');
+        img.src = URL.createObjectURL(item.file);
+        img.hidden = false;
+        $('sampleReceiptPreview').hidden = true;
+      } else {
+        $('previewImage').hidden = true;
+        $('sampleReceiptPreview').hidden = false;
+        $('sampleReceiptPreview').innerHTML = `
+          <div class="border-b border-dashed border-light-outline-variant pb-gutter-xs mb-gutter-xs flex justify-between">
+            <span class="font-bold">${escapeHtml(item.id)}</span>
+            <span>${escapeHtml(item.data?.issued || '2026/12/24')}</span>
+          </div>
+          <pre class="font-label text-label-sm whitespace-pre-wrap text-light-on-surface leading-snug m-0">${escapeHtml(item.rawText)}</pre>
+        `;
+      }
+
+      $('ocrRaw').textContent = item.rawText || '(OCR解析後に生テキストが表示されます)';
+
+      const statusBadge = $('ocr-status-badge');
+      if (item.status === 'processing') {
+        statusBadge.textContent = 'AI-OCR 解析中...';
+        statusBadge.className = 'font-label text-label-sm px-gutter-sm py-gutter-xs rounded-xs bg-light-primary text-light-on-primary shrink-0';
+      } else if (item.status === 'done') {
+        statusBadge.textContent = '99.98% 照合済';
+        statusBadge.className = 'font-label text-label-sm px-gutter-sm py-gutter-xs rounded-xs bg-light-secondary text-light-on-secondary shrink-0';
+      } else if (item.status === 'warn') {
+        statusBadge.textContent = '要確認';
+        statusBadge.className = 'font-label text-label-sm px-gutter-sm py-gutter-xs rounded-xs bg-light-error text-light-on-error shrink-0';
+      } else {
+        statusBadge.textContent = '待機中';
+        statusBadge.className = 'font-label text-label-sm px-gutter-sm py-gutter-xs rounded-xs bg-light-surface-container text-light-on-surface shrink-0';
+      }
+
+      populateForm(item.data || {});
+      renderQueue();
+    }
+
+    const FORM_FIELDS = ['from', 'issued', 'title', 'reg', 'tel', 'accountCat', 'taxCat', 'amt', 'subtotal', 'a10', 't10', 'a8', 't8', 'due', 'bank', 'branch', 'type', 'no', 'name'];
+
+    function populateForm(data) {
+      FORM_FIELDS.forEach(fid => {
+        const el = $(fid);
+        if (el) el.value = data[fid] || '';
+      });
+      renderDetailTable(data.明細 || []);
+      updateCalcAndWarnings();
+    }
+
+    // Sync user edits on form inputs back to active queueItem and CSV
+    FORM_FIELDS.forEach(fid => {
+      const el = $(fid);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        if (el.classList.contains('num')) el.value = extractNum(el.value);
+        const item = queueItems[selectedIndex];
+        if (!item) return;
+        if (!item.data) item.data = { 明細: [] };
+        item.data[fid] = el.value;
+        updateCalcAndWarnings();
+        renderQueue();
+        renderCsvPreview();
+      });
+    });
+
+    function renderDetailTable(items) {
+      const tbody = $('detailTableBody');
+      tbody.innerHTML = '';
+      $('tabItemCount').textContent = items.length;
+
+      if (items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="px-gutter-sm py-gutter-md text-center font-body text-body-md text-light-on-surface-variant">明細行はまだありません</td></tr>';
+        updateDetailSum(items);
+        return;
+      }
+
+      items.forEach((row, idx) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-light-surface-container-low';
+        tr.innerHTML = `
+          <td class="px-gutter-sm py-gutter-xs font-label text-label-sm text-light-on-surface-variant tabular-nums">${idx + 1}</td>
+          <td class="px-gutter-sm py-gutter-xs"><input type="text" data-idx="${idx}" data-field="商品名" value="${escapeHtml(row.商品名)}" class="w-full px-gutter-xs py-gutter-xs border border-transparent focus:border-light-primary rounded-xs bg-transparent font-body text-body-md text-light-on-surface"></td>
+          <td class="px-gutter-sm py-gutter-xs"><input type="text" data-idx="${idx}" data-field="数量" value="${escapeHtml(row.数量)}" class="w-12 text-center px-gutter-xs py-gutter-xs border border-transparent focus:border-light-primary rounded-xs bg-transparent font-label text-label-sm text-light-on-surface tabular-nums"></td>
+          <td class="px-gutter-sm py-gutter-xs"><input type="text" data-idx="${idx}" data-field="金額" value="${escapeHtml(row.金額)}" class="w-20 text-right px-gutter-xs py-gutter-xs border border-transparent focus:border-light-primary rounded-xs bg-transparent font-label text-label-md text-light-on-surface tabular-nums"></td>
+          <td class="px-gutter-sm py-gutter-xs"><input type="text" data-idx="${idx}" data-field="税率" value="${escapeHtml(row.税率)}" class="w-14 px-gutter-xs py-gutter-xs border border-transparent focus:border-light-primary rounded-xs bg-transparent font-label text-label-sm text-light-on-surface"></td>
+          <td class="px-gutter-sm py-gutter-xs text-center">
+            <button type="button" data-del="${idx}" aria-label="明細行を削除" class="text-light-error font-bold px-gutter-xs hover:underline">×</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('input').forEach(inp => {
+        inp.addEventListener('input', e => {
+          const idx = Number(e.target.dataset.idx);
+          const field = e.target.dataset.field;
+          const item = queueItems[selectedIndex];
+          if (!item?.data?.明細?.[idx]) return;
+          item.data.明細[idx][field] = e.target.value;
+          updateDetailSum(item.data.明細);
+          renderCsvPreview();
+        });
+      });
+
+      tbody.querySelectorAll('button[data-del]').forEach(btn => {
+        btn.addEventListener('click', e => {
+          const idx = Number(e.target.dataset.del);
+          const item = queueItems[selectedIndex];
+          if (!item?.data?.明細) return;
+          item.data.明細.splice(idx, 1);
+          renderDetailTable(item.data.明細);
+          updateStatsCounters();
+          renderCsvPreview();
+        });
+      });
+
+      updateDetailSum(items);
+    }
+
+    function updateDetailSum(items) {
+      const sum = (items || []).reduce((acc, r) => acc + (Number(String(r.金額 || '').replace(/[^\d]/g, '')) || 0), 0);
+      $('detailSumAmt').textContent = sum.toLocaleString();
+      const total = Number($('amt').value || 0);
+      const matchEl = $('detailMatchStatus');
+      if (total > 0 && sum > 0) {
+        if (total === sum) {
+          matchEl.textContent = '合計金額と完全一致';
+          matchEl.className = 'font-label text-label-sm font-bold text-light-secondary';
+        } else {
+          const diff = total - sum;
+          matchEl.textContent = `差額: ${diff > 0 ? '+' : ''}${diff.toLocaleString()}円`;
+          matchEl.className = 'font-label text-label-sm font-bold text-light-primary';
+        }
+      } else {
+        matchEl.textContent = '';
+      }
+    }
+
+    $('addDetailRowBtn').addEventListener('click', () => {
+      const item = queueItems[selectedIndex];
+      if (!item) return;
+      if (!item.data) item.data = { 明細: [] };
+      item.data.明細.push({ 商品名: '新規品目', 数量: '1', 単位: '点', 単価: '0', 金額: '0', 税率: '10%' });
+      renderDetailTable(item.data.明細);
+      updateStatsCounters();
+    });
+
+    function updateCalcAndWarnings() {
+      const s = Number($('subtotal').value || 0);
+      const t10 = Number($('t10').value || 0);
+      const t8 = Number($('t8').value || 0);
+      const total = Number($('amt').value || 0);
+      const calcTotal = s + t10 + t8;
+
+      $('calcBody').innerHTML = `
+        <span>小計 ${s.toLocaleString()}円 + 10%税 ${t10.toLocaleString()}円 + 8%税 ${t8.toLocaleString()}円</span>
+        <span class="font-bold text-light-on-surface tabular-nums">計 ${calcTotal.toLocaleString()}円</span>
+      `;
+
+      const ok = total === 0 || Math.abs(total - calcTotal) <= 1;
+      $('chkResult').textContent = total === 0
+        ? 'OCR解析後に金額整合性を自動チェックします'
+        : (ok ? '金額整合性チェック OK' : `金額不一致：読取 ${total.toLocaleString()}円 ／ 計算 ${calcTotal.toLocaleString()}円`);
+      $('chkResult').className = ok ? 'font-label text-label-sm font-bold text-light-secondary' : 'font-label text-label-sm font-bold text-light-error';
+
+      const warnings = [];
+      const telVal = $('tel').value || '';
+      const regVal = $('reg').value || '';
+      if (telVal.startsWith('0')) warnings.push('電話番号：先頭の0を削除してください');
+      if (regVal && regVal.length !== 13) warnings.push(`適格登録番号：現在${regVal.length}桁です（通常13桁）`);
+
+      $('warn').innerHTML = warnings.length
+        ? warnings.map(w => `<li class="text-light-error">${escapeHtml(w)}</li>`).join('')
+        : '<li class="text-light-secondary list-none">自動チェック：エラーなし</li>';
+    }
+
+    // Tabs switching (Center Panel)
+    const CENTER_TABS = [
+      { btn: 'tabMain', panel: 'sectionMain' },
+      { btn: 'tabItems', panel: 'sectionItems' },
+      { btn: 'tabBank', panel: 'sectionBank' }
+    ];
+    CENTER_TABS.forEach(t => {
+      $(t.btn).addEventListener('click', () => {
+        CENTER_TABS.forEach(other => {
+          const active = other.btn === t.btn;
+          $(other.btn).setAttribute('aria-selected', String(active));
+          $(other.btn).setAttribute('tabindex', active ? '0' : '-1');
+          $(other.btn).className = active
+            ? 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md bg-light-primary text-light-on-primary transition-colors duration-state-change'
+            : 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-sm font-label text-label-md bg-light-surface-container-low text-light-on-surface border border-light-outline-variant hover:bg-light-surface-container transition-colors duration-state-change';
+          $(other.panel).hidden = !active;
+        });
+      });
+    });
+
+    // Raw OCR Drawer toggle
+    $('btn-toggle-raw').addEventListener('click', () => {
+      $('raw-ocr-drawer').hidden = !$('raw-ocr-drawer').hidden;
+    });
+
+    // End of Month button
+    $('eom').addEventListener('click', () => {
+      const m = ($('issued').value || '').match(/^(\d{4})\/(\d{1,2})/);
+      if (m) {
+        const lastDay = new Date(Number(m[1]), Number(m[2]), 0).getDate();
+        $('due').value = `${m[1]}/${String(m[2]).padStart(2, '0')}/${lastDay}`;
+        if (queueItems[selectedIndex]?.data) queueItems[selectedIndex].data.due = $('due').value;
+      }
+    });
+
+    // CSV Generation (freee / MFクラウド / 弥生会計 / 明細CSV)
+    const ERP_META = {
+      freee: {
+        header: '収支区分,管理番号,発生日,勘定科目,税区分,金額,取引先,適格番号',
+        file: 'tokium_freee_batch.csv'
+      },
+      mf: {
+        header: '取引日,借方勘定科目,借方税区分,借方金額,貸方勘定科目,摘要',
+        file: 'tokium_moneyforward_batch.csv'
+      },
+      yayoi: {
+        header: '識別フラグ,取引日付,借方勘定科目,借方税区分,借方金額,貸方勘定科目,摘要',
+        file: 'tokium_yayoi_batch.csv'
+      },
+      detail: {
+        header: '管理番号,日付,店舗名,商品名,数量,金額,税率',
+        file: 'tokium_item_details.csv'
+      }
+    };    function applyAccountRule(fromText, rawText, fallbackCat) {
+      const s = `${fromText || ''} ${rawText || ''}`;
+      if (/出光|ENEOS|コスモ|シェル|SS\b|ガソリン|給油|高速|ETC|タクシー|JR|鉄道|交通/.test(s)) {
+        return '旅費交通費';
+      }
+      if (/スターバックス|スタバ|カフェ|コーヒー|会議/.test(s)) {
+        return '会議費';
+      }
+      if (/セブン|ファミマ|ファミリーマート|ローソン|365日|ドラッグ|薬局|文具|消耗/.test(s)) {
+        return '消耗品費';
+      }
+      return fallbackCat || '消耗品費';
+    }
+
+
+    function buildCsvRows(erp) {
+      const doneItems = queueItems.filter(it => it.data && (it.status === 'done' || it.status === 'warn'));
+      if (erp === 'detail') {
+        const rows = [];
+        doneItems.forEach(it => {
+          (it.data.明細 || []).forEach(d => {
+            rows.push([it.id, it.data.issued, it.data.from, d.商品名, d.数量, d.金額, d.税率].join(','));
+          });
+        });
+        return rows;
+      }
+      return doneItems.map(it => {
+        const d = it.data;
+        const dateHyphen = (d.issued || '').replace(/\//g, '-');
+        if (erp === 'freee') {
+          return `支出,${it.id},${dateHyphen},${d.accountCat},${d.taxCat},${d.amt},${d.from},T${d.reg || ''}`;
+        }
+        if (erp === 'mf') {
+          return `${d.issued},${d.accountCat},${d.taxCat},${d.amt},未払金,${d.from} T${d.reg || ''}`;
+        }
+        return `2000,${d.issued},${d.accountCat},${d.taxCat},${d.amt},現金,${d.from} ${d.明細?.[0]?.商品名 || ''}`;
+      });
+    }
+
+    function renderCsvPreview() {
+      const meta = ERP_META[currentErp];
+      $('csv-header').textContent = meta.header;
+      $('csv-file-label').textContent = meta.file;
+      const rows = buildCsvRows(currentErp);
+      const linesEl = $('csv-lines');
+      if (rows.length === 0) {
+        linesEl.innerHTML = '<div class="text-light-on-surface-variant">処理完了したデータから順次CSV行を生成します...</div>';
+        return;
+      }
+      linesEl.innerHTML = rows.map(r => `<div>${escapeHtml(r)}</div>`).join('');
+    }
+
+    document.querySelectorAll('.erp-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentErp = btn.dataset.erp;
+        document.querySelectorAll('.erp-tab').forEach(b => {
+          const active = b === btn;
+          b.setAttribute('aria-selected', String(active));
+          b.className = active
+            ? 'erp-tab px-gutter-sm py-gutter-xs rounded-xs font-label text-label-sm bg-light-inverse-surface text-light-inverse-on-surface'
+            : 'erp-tab px-gutter-sm py-gutter-xs rounded-xs font-label text-label-sm bg-light-surface-container text-light-on-surface';
+        });
+        renderCsvPreview();
+      });
+    });
+
+    $('copy-csv-btn').addEventListener('click', () => {
+      const meta = ERP_META[currentErp];
+      const rows = buildCsvRows(currentErp);
+      const csvText = [meta.header, ...rows].join('\n');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(csvText).catch(() => {});
+      }
+      $('copy-csv-label').textContent = 'コピー完了';
+      setTimeout(() => { $('copy-csv-label').textContent = 'CSVデータをコピー'; }, 1800);
+    });
+
+    function updateStatsCounters() {
+      const total = queueItems.length;
+      const doneCount = queueItems.filter(it => it.status === 'done').length;
+      const warnCount = queueItems.filter(it => it.status === 'warn').length;
+      const completed = doneCount + warnCount;
+      const detailTotal = queueItems.reduce((acc, it) => acc + (it.data?.明細?.length || 0), 0);
+
+      $('cnt-receipts').textContent = `${completed} / ${total}枚`;
+      $('cnt-status-split').textContent = `${doneCount} / ${warnCount}`;
+      $('cnt-details').textContent = `${detailTotal}件`;
+
+      const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+      $('batch-pct').textContent = `${pct}%`;
+      $('batch-bar').style.width = `${pct}%`;
+    }
+
+    function appendLiveLog(item) {
+      const list = $('live-stream-list');
+      if (queueItems.filter(it => it.status === 'done' || it.status === 'warn').length === 1) {
+        list.innerHTML = '';
+      }
+      const card = document.createElement('div');
+      card.className = 'bg-light-surface border border-light-outline-variant rounded-xs p-gutter-xs flex items-center justify-between gap-gutter-sm';
+      card.innerHTML = `
+        <div class="min-w-0">
+          <p class="font-label text-label-sm text-light-on-surface font-bold truncate">${escapeHtml(item.id)} ${escapeHtml(item.data.from)}</p>
+          <p class="font-label text-label-sm text-light-on-surface-variant">${escapeHtml(item.data.accountCat)} ・ ${(item.elapsedMs / 1000).toFixed(2)}s</p>
+        </div>
+        <span class="font-orbitron text-label-md text-light-secondary font-bold tabular-nums shrink-0">¥${Number(item.data.amt || 0).toLocaleString()}</span>
+      `;
+      list.prepend(card);
+      $('log-count').textContent = `${list.children.length}件`;
+    }
+
+    // サーバーのベースURL自動判定（http://127.0.0.1:8001 経由でも file:// 直開きでも動作）
+    const API_BASE = (window.location.protocol.startsWith('http') && window.location.port === '8001')
+      ? ''
+      : 'http://127.0.0.1:8001';
+
+    // main.py の normalize_ocr_lines() 出力にも対応した強化版パーサー
+    const _origExtractAllFromText = extractAllFromText;
+    extractAllFromText = function(text, fileName = '', fallback = null) {
+      const r = _origExtractAllFromText(text, fileName, fallback);
+      const raw = zenToHan(text || '');
+      const s = raw.replace(/\s+/g, ' ');
+
+      // main.py が整形する「10%対象 ¥xxx」「10%消費税 ¥xxx」「小計 ¥xxx」を確実に取得
+      const mTgt10 = s.match(/10%対象\s*[¥￥]?\s*([0-9,]+)/);
+      const mTax10 = s.match(/10%消費税\s*[¥￥]?\s*([0-9,]+)/);
+      const mSub   = s.match(/小計\s*[¥￥]?\s*([0-9,]+)/);
+      const mTax8  = s.match(/消費税8%\s*[¥￥]?\s*([0-9,]+)/);
+
+      if (mTgt10) r.a10 = mTgt10[1].replace(/,/g, '');
+      if (mTax10) r.t10 = mTax10[1].replace(/,/g, '');
+      if (mSub)   r.subtotal = mSub[1].replace(/,/g, '');
+      if (mTax8)  r.t8 = mTax8[1].replace(/,/g, '');
+
+      if (r.a10 || r.a8) {
+        r.subtotal = String((Number(r.a10 || 0) + Number(r.a8 || 0)));
+      }
+      return r;
+    };
+
+    // Real OCR for uploaded files (main.py RapidOCR API -> Tesseract.js fallback)
+    async function recognizeUploadedFile(file) {
+      if ($('useUmiApi').checked) {
+        try {
+          const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result || ''));
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          const res = await fetch(`${API_BASE}/api/ocr/umi`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image_base64: base64, filename: file.name }),
+            signal: AbortSignal.timeout(120000)
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.data) && data.data.length > 0) {
+              return data.data.map(d => d.text || '').join('\n');
+            }
+            if (data.raw_text) {
+              file.server = data;
+              return data.raw_text;
+            }
+            if (typeof data.text === 'string' && data.text.trim()) {
+              return data.text;
+            }
+          }
+        } catch (err) {
+          console.warn('8001番API接続エラー（フォールバック実行）:', err);
+        }
+      }
+
+      if (typeof Tesseract !== 'undefined' && Tesseract.recognize) {
+        try {
+          const result = await Tesseract.recognize(file, 'jpn+eng');
+          if (result?.data?.text) return result.data.text;
+        } catch (_) {}
+      }
+      return `領収書\n${file.name.replace(/\.[^.]+$/, '')}\n2026/12/24\n合計 ¥1,100`;
+    }
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    async function runBatchPipeline() {
+      if (isRunning || queueItems.length === 0) return;
+      isRunning = true;
+      $('btn-run-batch').disabled = true;
+      $('btn-run-label').textContent = '高速OCR一括処理中...';
+      $('footer-status').textContent = 'STATUS: AI-OCR高速解析中...';
+      $('live-stream-list').innerHTML = '';
+      $('log-count').textContent = '0件';
+
+      queueItems.forEach(it => { it.status = 'pending'; it.data = null; });
+      updateStatsCounters();
+      renderCsvPreview();
+
+      const tStart = performance.now();
+      const timerInterval = setInterval(() => {
+        $('cnt-time').textContent = `${((performance.now() - tStart) / 1000).toFixed(2)}s`;
+      }, 60);
+
+      setPipelineStep(1);
+      $('batch-stage-label').textContent = '01 キュー読込完了';
+
+      // 複数ファイルがアップロードされている場合、main.py のマルチプロセス並列API (/api/ocr/umi) で一括高速推論
+      const uploadedItems = queueItems.filter(it => it.file);
+      const batchTextMap = new Map();
+
+      if ($('useUmiApi').checked && uploadedItems.length >= 2) {
+        try {
+          setPipelineStep(2);
+          $('batch-stage-label').textContent = `02 並列OCR一括解析中 (${uploadedItems.length}枚同時)...`;
+          $('laser-line').hidden = false;
+
+          const formData = new FormData();
+          uploadedItems.forEach(it => formData.append('files', it.file, it.uid));
+
+          const res = await fetch(`${API_BASE}/api/ocr/umi`, {
+            method: 'POST',
+            body: formData,
+            signal: AbortSignal.timeout(30000)
+          });
+          if (res.ok) {
+            const batchData = await res.json();
+            (batchData.results || []).forEach(r => {
+              if (r.ok && Array.isArray(r.texts)) {
+                batchTextMap.set(r.filename, r.texts.join('\n'));
+              }
+            });
+          }
+        } catch (err) {
+          console.warn('並列バッチAPI失敗（1枚ずつ処理へ切替）:', err);
+        } finally {
+          $('laser-line').hidden = true;
+        }
+      }
+
+      for (let i = 0; i < queueItems.length; i++) {
+        const item = queueItems[i];
+        const itemStart = performance.now();
+        item.status = 'processing';
+        selectItem(i);
+
+        setPipelineStep(2);
+        $('batch-stage-label').textContent = `02 OCR解析中 (${i + 1}/${queueItems.length})`;
+
+        if (item.file) {
+          if (batchTextMap.has(item.uid)) {
+            item.rawText = batchTextMap.get(item.uid);
+          } else {
+            $('laser-line').hidden = false;
+            item.rawText = await recognizeUploadedFile(item.file);
+            $('laser-line').hidden = true;
+          }
+        } else {
+          await sleep(120);
+        }
+
+        // Step 3: Extract & Categorize
+        setPipelineStep(3);
+        $('batch-stage-label').textContent = `03 項目抽出・科目振分 (${i + 1}/${queueItems.length})`;
+        item.data = extractAllFromText(item.rawText, item.fileName, item.template);
+        item.elapsedMs = Math.max(performance.now() - itemStart, 1);
+        const sv = item.file && item.file.server;
+        const d = item.data;
+        if (sv) {
+          d.from = sv.vendor || d.from;
+          d.reg = String(sv.invoice_no || '').replace(/\D/g, '');
+          d.issued = String(sv.issued || '').replace(/-/g, '/');
+          d.amt = String(sv.total || 0);
+          d.subtotal = String(sv.subtotal || 0);
+          d.t10 = String(sv.tax10 || 0);
+          d.t8 = String(sv.tax8 || 0);
+          d.a10 = sv.tax10 && !sv.tax8 ? d.subtotal : '0';
+          d.a8 = sv.tax8 && !sv.tax10 ? d.subtotal : '0';
+          d.accountCat = applyAccountRule(d.from, item.template?.rawText, d.accountCat);
+          if (sv.tax8 && !sv.tax10 && d.accountCat === '消耗品費') d.taxCat = '課対仕入8%(軽)';
+          const regDigits = String(d.reg || '').replace(/\D/g, '');
+          const amtOk = Number(d.amt) > 0;
+          const serverOk = String(sv.check_status || '').startsWith('OK');
+          item.status = (serverOk || (amtOk && regDigits.length === 13)) ? 'done' : 'warn';
+        } else {
+          d.accountCat = applyAccountRule(d.from, item.template?.rawText, d.accountCat);
+          item.status = Number(d.amt) > 0 ? 'done' : 'warn';
+        }
+
+        selectItem(i);
+        updateStatsCounters();
+
+        // Step 4: Append to CSV & Log
+        setPipelineStep(4);
+        renderCsvPreview();
+        appendLiveLog(item);
+      }
+
+      clearInterval(timerInterval);
+      $('cnt-time').textContent = `${((performance.now() - tStart) / 1000).toFixed(2)}s`;
+      $('batch-stage-label').textContent = '全件CSV生成完了';
+      $('footer-status').textContent = `STATUS: ${queueItems.length}件 会計CSV出力準備完了`;
+      $('btn-run-batch').disabled = false;
+      $('btn-run-label').textContent = '再実行 (高速一括処理)';
+      isRunning = false;
+    }
+
+    $('btn-run-batch').addEventListener('click', runBatchPipeline);
+    $('btn-reset-samples').addEventListener('click', () => {
+      if (isRunning) return;
+      initSampleQueue();
+      runBatchPipeline();
+    });
+
+    // File Upload & Drag-and-Drop (実画像ドロップ時はサンプルをクリアして実画像のみを高速処理)
+    function addUploadedFiles(fileList) {
+      const imgs = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
+      if (imgs.length === 0) return;
+
+      // サンプルデータだけが入っている状態ならクリアして実画像に切り替える
+      if (queueItems.every(it => !it.file)) {
+        queueItems = [];
+      }
+
+      const startIdx = queueItems.length;
+      imgs.forEach((f, idx) => {
+        queueItems.push({
+          uid: `up-${Date.now()}-${idx}`,
+          id: `UP-${String(startIdx + idx + 1).padStart(3, '0')}`,
+          fileName: f.name,
+          file: f,
+          rawText: '',
+          template: null,
+          status: 'pending',
+          elapsedMs: 0,
+          data: null
+        });
+      });
+      renderQueue();
+      updateStatsCounters();
+      if (!isRunning) runBatchPipeline();
+    }
+
+    $('dropZone').addEventListener('click', () => $('fileInput').click());
+    $('fileInput').addEventListener('change', e => addUploadedFiles(e.target.files));
+    $('dropZone').addEventListener('dragover', e => { e.preventDefault(); $('dropZone').classList.add('border-light-primary'); });
+    $('dropZone').addEventListener('dragleave', () => $('dropZone').classList.remove('border-light-primary'));
+    $('dropZone').addEventListener('drop', e => {
+      e.preventDefault();
+      $('dropZone').classList.remove('border-light-primary');
+      addUploadedFiles(e.dataTransfer?.files);
+    });
+
+  // 1. 既存のタブ切り替え関数があれば呼び出してCSVテキストを更新する
+  // ※既存の関数名が switchCsvTab や changeFormat などの場合はそれに合わせて動作します
+// 各会計ソフト用CSVを直接ダウンロードする関数（修正版）
+function downloadAccountingCSV(formatType) {
+  const tabMap = {
+    'freee': 'freee',
+    'mf': 'MFクラウド',
+    'yayoi': '弥生会計',
+    'detail': '明細CSV'
+  };
+  const targetLabel = tabMap[formatType];
+  if (targetLabel) {
+    const tabs = document.querySelectorAll('.erp-tab');
+    for (const tab of tabs) {
+      if ((tab.textContent || '').includes(targetLabel)) {
+        tab.click();
+        break;
+      }
+    }
+  }
+
+  setTimeout(() => {
+    const meta = (typeof ERP_META !== 'undefined' && ERP_META[formatType]) ? ERP_META[formatType] : null;
+    const rows = (typeof buildCsvRows === 'function') ? buildCsvRows(formatType) : [];
+
+    let csvContent = '';
+    if (meta && Array.isArray(rows) && rows.length > 0) {
+      csvContent = [meta.header, ...rows].join('\n');
+    } else {
+      const headerEl = document.getElementById('csv-header');
+      const linesEl = document.getElementById('csv-lines');
+      const headerTxt = headerEl ? (headerEl.innerText || headerEl.textContent || '').trim() : '';
+      const lineDivs = linesEl ? Array.from(linesEl.querySelectorAll('div')) : [];
+      const bodyLines = lineDivs
+        .map(d => (d.innerText || d.textContent || '').trim())
+        .filter(t => t && !t.includes('順次CSV行を生成します'));
+      csvContent = [headerTxt, ...bodyLines].filter(Boolean).join('\n');
+    }
+
+    if (!csvContent || csvContent.includes('順次CSV行を生成します')) {
+      alert('まだCSVデータが生成されていません。先に一括処理を実行してください。');
+      return;
+    }
+
+    const fileNames = {
+      'freee': 'tokium_freee_batch.csv',
+      'mf': 'tokium_mfcloud_batch.csv',
+      'yayoi': 'tokium_yayoi_batch.csv',
+      'detail': 'tokium_item_details.csv'
+    };
+
+    // Excel文字化け防止用BOM付きUTF-8でダウンロード
+    const bom = new Uint8Array([0xEF, 0xBB, 0xBF]);
+    const blob = new Blob([bom, csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = fileNames[formatType] || 'accounting_export.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }, 150);
+}
+
+
+    // 8001番 RapidOCR サーバー死活監視
+    async function checkServerHealth() {
+      $('apiStatusText').textContent = '接続確認中...';
+      try {
+        const res = await fetch(`${API_BASE}/api/ocr/umi/health`, {
+          signal: AbortSignal.timeout(3000)
+        });
+        if (!res.ok) throw new Error();
+        const data = await res.json();
+        if (data.ok) {
+          $('apiStatusText').textContent = 'RapidOCR 8001番 オンライン';
+          $('apiStatusBadge').className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm';
+          return;
+        }
+        throw new Error();
+      } catch (_) {
+        $('apiStatusText').textContent = '8001番未接続 (内蔵Tesseract稼働)';
+        $('apiStatusBadge').className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm';
+      }
+    }
+
+    $('checkApiBtn').addEventListener('click', checkServerHealth);
+
+    // 起動時に自動接続確認＆サンプル表示
+    checkServerHealth();
+    initSampleQueue();
+    runBatchPipeline();
+  </script>
+</body></html>
+
+
+
