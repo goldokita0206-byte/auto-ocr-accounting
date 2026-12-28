@@ -1,4 +1,4 @@
-# AutoOCR Accounting Pipeline
+# AutoOCR 会計パイプライン
 
 ローカルの OCR バックエンド（RapidOCR / ONNX Runtime、および Umi-OCR v2.1.5 連携）をベースに、レシート・帳票の読み取りから明細検算、ガードレール処理、仕訳 CSV 出力までを行うプロトタイプです。
 
@@ -23,7 +23,7 @@
 
 ## セットアップ手順（Windows / PowerShell）
 
-### 1. リポジトリの取得
+### 1. リポジトリを取得する
 ```powershell
 git clone [https://github.com/goldokita0206-byte/auto-ocr-accounting.git](https://github.com/goldokita0206-byte/auto-ocr-accounting.git)
 cd auto-ocr-accounting
