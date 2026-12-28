@@ -165,19 +165,98 @@ def parse_receipt_lines(lines: List[str]) -> dict:
     if subtotal_calc == 0 and total_raw > 0 and tax_sum > 0:
         subtotal_calc = total_raw - tax_sum
 
-    # 5. 明細行の簡易抽出（合計・小計・お釣り・税行は除外）
-    skip_words = ("合計", "小計", "お預", "お釣", "おつり", "消費税", "内税", "対象", "電話", "登録", "領収", "伝票")
-    items = []
-    for ln in lines[1:]:
-        if any(w in ln for w in skip_words):
-            continue
-        m = re.search(r"(.+?)\s+[¥\\]?([0-9][0-9,]{1,7})\s*円?$", ln)
-        if m:
-            name = m.group(1).strip()
-            amt = int(m.group(2).replace(",", ""))
-            if len(name) >= 1 and 0 < amt <= max(total_raw, amt):
-                items.append({"name": name, "amount": amt})
+    # 5. 明細行の抽出（同一行＋改行分割の次行金額に対応、空白耐性あり）
+    skip_words = (
+        "合計",
+        "小計",
+        "お預",
+        "お釣",
+        "おつり",
+        "消費税",
+        "内税",
+        "税抜",
+        "税込",
+        "対象",
+        "電話",
+        "登録",
+        "領収",
+        "伝票",
+        "クレジット",
+        "カード",
+        "現金",
+        "ポイント",
+    )
+    amount_only_re = re.compile(r"^[\u00a5\uffe5\s]*([0-9][0-9,]{0,9})\s*$")
+    inline_item_re = re.compile(r"^(.+?)\s+[¥￥]\s*([0-9][0-9,]{0,9})$")
 
+    def is_skip_line(line_text: str) -> bool:
+        compact = re.sub(r"[\s\u3000]+", "", line_text)
+        if not compact:
+            return True
+        if any(w in compact for w in skip_words):
+            return True
+        if re.fullmatch(r"[\(（]?税率?\d+[%％].*", compact):
+            return True
+        if re.fullmatch(r"[\(（]?[\u00a5\uffe5]?[0-9,]+[\)）]?", compact):
+            return True
+        return False
+
+    def parse_amount(line_text: str) -> int:
+        m_amt = re.search(r"[¥￥]\s*([0-9][0-9,]{0,9})", line_text)
+        if not m_amt:
+            return 0
+        return int(m_amt.group(1).replace(",", ""))
+
+    items = []
+    consumed_indices = set()
+    max_amt = total_raw if total_raw > 0 else 10**9
+
+    for idx, raw_ln in enumerate(lines):
+        if idx == 0 or idx in consumed_indices:
+            continue
+        ln = raw_ln.strip()
+        if not ln or is_skip_line(ln):
+            continue
+
+        m_inline = inline_item_re.match(ln)
+        if m_inline:
+            name = m_inline.group(1).strip(" :：")
+            amt = int(m_inline.group(2).replace(",", ""))
+            if name and 0 < amt <= max_amt:
+                if not is_skip_line(name) and not re.fullmatch(r"[\u00a5\uffe5]?[0-9,]+[\)）]?", re.sub(r"\s+", "", name)):
+                    items.append({"name": name, "amount": amt})
+            continue
+
+        if amount_only_re.match(ln):
+            continue
+
+        paired_amt = 0
+        for lookahead in (1, 2):
+            nxt_idx = idx + lookahead
+            if nxt_idx >= len(lines) or nxt_idx in consumed_indices:
+                continue
+            nxt_ln = lines[nxt_idx].strip()
+            m_amt = amount_only_re.match(nxt_ln)
+            if m_amt:
+                cand_amt = int(m_amt.group(1).replace(",", ""))
+                if 0 < cand_amt <= max_amt:
+                    paired_amt = cand_amt
+                    consumed_indices.add(nxt_idx)
+                break
+            if nxt_ln:
+                break
+
+        if paired_amt > 0:
+            name = ln.strip(" :：")
+            if name:
+                items.append({"name": name, "amount": paired_amt})
+        else:
+            amt = parse_amount(ln)
+            if 0 < amt <= max_amt:
+                name = re.sub(r"[¥￥]?\s*[0-9][0-9,]{0,9}\s*$", "", ln).strip(" :：")
+                if name:
+                    if not is_skip_line(name) and not re.fullmatch(r"[\u00a5\uffe5]?[0-9,]+[\)）]?", re.sub(r"\s+", "", name)):
+                        items.append({"name": name, "amount": amt})
     return {
         "vendor": vendor,
         "tel": tel_m.group(0) if tel_m else "",

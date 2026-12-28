@@ -364,7 +364,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
               <div>
                 <label for="accountCat" class="block font-label text-label-sm text-light-primary font-bold mb-gutter-xs">AI自動振分：勘定科目</label>
                 <select id="accountCat" class="w-full px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface font-body text-body-md font-bold text-light-primary">
-                  <option value="旅費交通費">旅費交通費</option>
+                  <option value="旅費交通費">旅費交通費</option><option value="燃料費">燃料費</option>
                   <option value="会議費">会議費</option>
                   <option value="消耗品費">消耗品費</option>
                   <option value="接待交際費">接待交際費</option>
@@ -701,7 +701,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       if (kanaM) r.name = kanaM[1].trim();
 
       // Auto-categorize account
-      if (fallback?.hintAccount) {
+      if (/ガソリン|軽油|灯油/.test(s)) {
+        r.accountCat = '燃料費';
+        r.taxCat = '課対仕入10%';
+      } else if (fallback?.hintAccount) {
         r.accountCat = fallback.hintAccount === '支払手数料' ? '雑費' : fallback.hintAccount;
         r.taxCat = fallback.hintTax;
       } else if (/交通|タクシー|JR|鉄道/.test(s)) {
@@ -1069,7 +1072,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       }
     };    function applyAccountRule(fromText, rawText, fallbackCat) {
       const s = `${fromText || ''} ${rawText || ''}`;
-      if (/出光|ENEOS|コスモ|シェル|SS\b|ガソリン|給油|高速|ETC|タクシー|JR|鉄道|交通/.test(s)) {
+      if (/ガソリン|軽油|灯油/.test(s)) {
+        return '燃料費';
+      }
+      if (/出光|ENEOS|コスモ(?!ス)|シェル|SS\b|ガソリン|給油|高速|ETC|タクシー|JR|鉄道|交通/.test(s)) {
         return '旅費交通費';
       }
       if (/スターバックス|スタバ|カフェ|コーヒー|会議/.test(s)) {
@@ -1344,14 +1350,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           d.t8 = String(sv.tax8 || 0);
           d.a10 = sv.tax10 && !sv.tax8 ? d.subtotal : '0';
           d.a8 = sv.tax8 && !sv.tax10 ? d.subtotal : '0';
-          d.accountCat = applyAccountRule(d.from, item.template?.rawText, d.accountCat);
+          if (Array.isArray(sv.items)) {
+            const rate = sv.tax8 && !sv.tax10 ? '8%' : '10%';
+            d.明細 = sv.items.map(x => ({ 商品名: x.name, 数量: '1', 単位: '点', 単価: String(x.amount), 金額: String(x.amount), 税率: rate }));
+          }
+          d.accountCat = applyAccountRule(d.from, item.template?.rawText, d.accountCat); if (/ガソリン|軽油|灯油/.test(item.rawText || '')) d.accountCat = '燃料費';
           if (sv.tax8 && !sv.tax10 && d.accountCat === '消耗品費') d.taxCat = '課対仕入8%(軽)';
           const regDigits = String(d.reg || '').replace(/\D/g, '');
           const amtOk = Number(d.amt) > 0;
           const serverOk = String(sv.check_status || '').startsWith('OK');
           item.status = (serverOk || (amtOk && regDigits.length === 13)) ? 'done' : 'warn';
         } else {
-          d.accountCat = applyAccountRule(d.from, item.template?.rawText, d.accountCat);
+          d.accountCat = applyAccountRule(d.from, item.template?.rawText, d.accountCat); if (/ガソリン|軽油|灯油/.test(item.rawText || '')) d.accountCat = '燃料費';
           item.status = Number(d.amt) > 0 ? 'done' : 'warn';
         }
 
