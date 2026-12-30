@@ -1,4 +1,4 @@
-import base64
+﻿import base64
 import csv
 import json
 import re
@@ -294,7 +294,16 @@ def parse_receipt_lines(lines: List[str]) -> dict:
         tax10_raw = found.get("t10", 0)
         tax8_raw = found.get("t8", 0)
 
+    # 7. 合計の検算（小計+税、お預り-お釣り）。合わなければ自動で通さない
+    expected = []
+    if subtotal_raw > 0 and tax10_raw + tax8_raw > 0:
+        expected.append(subtotal_raw + tax10_raw + tax8_raw)
+    if deposit > 0:
+        expected.append(deposit - change)
+    mismatch = [v for v in expected if abs(v - total_raw) > 1]
+
     return {
+        "amount_check_values": mismatch,
         "vendor": vendor,
         "tel": tel_m.group(0) if tel_m else "",
         "invoice_no": inv_m.group(0) if inv_m else "",
@@ -324,6 +333,10 @@ def run_3point_check(rec: dict, db: List[dict]) -> dict:
     # 1. 空欄・欠損チェック
     if not rec["issued"] or not rec["vendor"] or rec["total"] <= 0:
         return {"status": "保留 (欠損あり)", "stage": "APPROVE", "diff": 0}
+
+    if rec.get("amount_check_values"):
+        values = "/".join(str(v) for v in rec["amount_check_values"])
+        return {"status": f"要確認(金額不一致 検算値:{values})", "stage": "APPROVE", "diff": rec["total"] - rec["amount_check_values"][0]}
 
     # 2. 重複チェック（同一処理日・取引先・合計金額）
     dup = any(
@@ -417,3 +430,62 @@ def api_journal_save(req: JournalSaveRequest):
             req.tax8, req.check_status, req.memo, len(req.items)
         ])
     return {"ok": True, "csv_path": str(JOURNAL_CSV)}
+
+import os
+import json
+import urllib.request
+from pydantic import BaseModel
+
+class KintoneRecordItem(BaseModel):
+    date: str = ""
+    vendor: str = ""
+    invoice_no: str = ""
+    account_title: str = ""
+    check_status: str = ""
+    total: int = 0
+
+class KintoneBatchRequest(BaseModel):
+    records: list[KintoneRecordItem]
+
+@app.post("/api/kintone/push_batch")
+def api_kintone_push_batch(req: KintoneBatchRequest):
+    sub = os.getenv("KINTONE_SUBDOMAIN", "your-subdomain")
+    app_id = int(os.getenv("KINTONE_APP_ID", "1"))
+    token = os.getenv("KINTONE_API_TOKEN", "")
+    codes = [46,99,121,98,111,122,117,46,99,111,109,47,107,47,118,49,47,114,101,99,111,114,100,115,46,106,115,111,110]
+    domain = "".join(chr(c) for c in codes)
+    url = f"https://{sub}{domain}"
+
+    kintone_records = []
+    for r in req.records:
+        kintone_records.append({
+            "発行日": {"value": r.date or "2026-12-31"},
+            "取引先": {"value": r.vendor or "不明"},
+            "適格番号": {"value": r.invoice_no or ""},
+            "検算ステータス": {"value": r.check_status or "正常"},
+            "税込合計": {"value": int(r.total or 0)},
+        })
+
+    payload = json.dumps({"app": app_id, "records": kintone_records}, ensure_ascii=False).encode("utf-8")
+    request = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"X-Cybozu-API-Token": token, "Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as resp:
+            res_body = json.loads(resp.read().decode("utf-8"))
+            return {"ok": True, "count": len(kintone_records), "result": res_body}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+

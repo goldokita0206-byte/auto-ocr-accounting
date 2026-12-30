@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html><html lang="ja"><head>
+<!DOCTYPE html><html lang="ja"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI-OCR 経理自動化パイプライン — 自動読取・明細分解・CSV生成</title>
@@ -223,19 +223,19 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           </span>
         </div>
 
-        <!-- Umi-OCR / RapidOCR 8001番API Connection Controls -->
+        <!-- Umi-OCR / RapidOCR 8000番API Connection Controls -->
         <div class="flex flex-wrap items-center gap-gutter-sm">
           <label class="inline-flex items-center gap-gutter-xs font-label text-label-sm text-light-on-surface cursor-pointer">
             <input type="checkbox" id="useUmiApi" checked class="rounded-xs border-light-outline text-light-primary focus:ring-light-primary">
-            <span>8001番高速OCR API連携</span>
+            <span>8000番高速OCR API連携</span>
           </label>
-          <input type="text" id="umiApiUrl" value="http://127.0.0.1:8001/api/ocr/umi" aria-label="OCR API URL" class="w-56 px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface">
+          <input type="text" id="umiApiUrl" value="http://127.0.0.1:8000/api/ocr/umi" aria-label="OCR API URL" class="w-56 px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface">
           <button type="button" id="checkApiBtn" class="px-gutter-sm py-gutter-xs rounded-xs border border-light-outline-variant bg-light-surface-container-lowest font-label text-label-sm text-light-on-surface hover:bg-light-surface-container transition-colors duration-state-change">
             接続確認
           </button>
           <span id="apiStatusBadge" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm">
             <span class="material-symbols-outlined text-body-md" aria-hidden="true">check_circle</span>
-            <span id="apiStatusText">8001番サーバー待機中</span>
+            <span id="apiStatusText">8000番サーバー待機中</span>
           </span>
         </div>
       </div>
@@ -1089,7 +1089,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
 
     function buildCsvRows(erp) {
-      const doneItems = queueItems.filter(it => it.data && (it.status === 'done' || it.status === 'warn'));
+      const doneItems = queueItems.filter(it => it.data && it.status === 'done'); // 要確認はCSVに入れない
       if (erp === 'detail') {
         const rows = [];
         doneItems.forEach(it => {
@@ -1184,10 +1184,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       $('log-count').textContent = `${list.children.length}件`;
     }
 
-    // サーバーのベースURL自動判定（http://127.0.0.1:8001 経由でも file:// 直開きでも動作）
-    const API_BASE = (window.location.protocol.startsWith('http') && window.location.port === '8001')
+    // サーバーのベースURL自動判定（http://127.0.0.1:8000 経由でも file:// 直開きでも動作）
+    const API_BASE = (window.location.protocol.startsWith('http') && window.location.port === '8000')
       ? ''
-      : 'http://127.0.0.1:8001';
+      : 'http://127.0.0.1:8000';
 
     // main.py の normalize_ocr_lines() 出力にも対応した強化版パーサー
     const _origExtractAllFromText = extractAllFromText;
@@ -1243,7 +1243,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             }
           }
         } catch (err) {
-          console.warn('8001番API接続エラー（フォールバック実行）:', err);
+          console.warn('8000番API接続エラー（フォールバック実行）:', err);
         }
       }
 
@@ -1253,7 +1253,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           if (result?.data?.text) return result.data.text;
         } catch (_) {}
       }
-      return `領収書\n${file.name.replace(/\.[^.]+$/, '')}\n2026/12/24\n合計 ¥1,100`;
+      return ''; // 読取失敗時に架空データを作らない
     }
 
     const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -1267,7 +1267,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       $('live-stream-list').innerHTML = '';
       $('log-count').textContent = '0件';
 
-      queueItems.forEach(it => { it.status = 'pending'; it.data = null; });
+      queueItems.forEach(it => { it.status = 'pending'; it.data = null; if (it.file) delete it.file.server; });
       updateStatsCounters();
       renderCsvPreview();
 
@@ -1359,10 +1359,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           const regDigits = String(d.reg || '').replace(/\D/g, '');
           const amtOk = Number(d.amt) > 0;
           const serverOk = String(sv.check_status || '').startsWith('OK');
-          item.status = (serverOk || (amtOk && regDigits.length === 13)) ? 'done' : 'warn';
+          item.status = (serverOk && amtOk) ? 'done' : 'warn';
         } else {
           d.accountCat = applyAccountRule(d.from, item.template?.rawText, d.accountCat); if (/ガソリン|軽油|灯油/.test(item.rawText || '')) d.accountCat = '燃料費';
-          item.status = Number(d.amt) > 0 ? 'done' : 'warn';
+          // アップロード画像でサーバー検算を受けていないものは要確認
+          if (item.file && !item.rawText) { d.from = '読取失敗'; d.amt = '0'; d.明細 = []; }
+          item.status = (!item.file && Number(d.amt) > 0) ? 'done' : 'warn';
         }
 
         selectItem(i);
@@ -1496,7 +1498,7 @@ function downloadAccountingCSV(formatType) {
 }
 
 
-    // 8001番 RapidOCR サーバー死活監視
+    // 8000番 RapidOCR サーバー死活監視
     async function checkServerHealth() {
       $('apiStatusText').textContent = '接続確認中...';
       try {
@@ -1506,13 +1508,13 @@ function downloadAccountingCSV(formatType) {
         if (!res.ok) throw new Error();
         const data = await res.json();
         if (data.ok) {
-          $('apiStatusText').textContent = 'RapidOCR 8001番 オンライン';
+          $('apiStatusText').textContent = 'RapidOCR 8000番 オンライン';
           $('apiStatusBadge').className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm';
           return;
         }
         throw new Error();
       } catch (_) {
-        $('apiStatusText').textContent = '8001番未接続 (内蔵Tesseract稼働)';
+        $('apiStatusText').textContent = '8000番未接続 (内蔵Tesseract稼働)';
         $('apiStatusBadge').className = 'inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-light-surface-container text-light-on-surface-variant font-label text-label-sm';
       }
     }
@@ -1522,9 +1524,54 @@ function downloadAccountingCSV(formatType) {
     // 起動時に自動接続確認＆サンプル表示
     checkServerHealth();
     initSampleQueue();
-    runBatchPipeline();
   </script>
+<div style="position:fixed;bottom:18px;right:18px;z-index:9999;">
+  <button id="btnKintonePush" onclick="pushAllToKintone()" style="background:#f59e0b;color:#111827;font-weight:bold;border:none;border-radius:10px;padding:12px 18px;font-size:14px;box-shadow:0 4px 12px rgba(0,0,0,0.25);cursor:pointer;">
+     解析結果をkintoneへ一括登録
+  </button>
+</div>
+<script>
+async function pushAllToKintone() {
+  const btn = document.getElementById('btnKintonePush');
+  const targets = queueItems.filter(it => it.data && !it.pushed && it.file && it.file.server &&
+    String(it.file.server.check_status || '').startsWith('OK')).slice(0, 100);
+  let records = targets.map(it => ({
+    date: String(it.data.issued || '').replace(/\//g, '-'),
+    account_title: it.data.accountCat || '消耗品費',
+    total: Number(it.data.amt) || 0,
+    vendor: it.data.from || '',
+    invoice_no: it.data.reg ? 'T' + String(it.data.reg).replace(/\D/g, '') : '',
+    check_status: '正常'
+  }));
+  if (records.length && !confirm(records.length + '件をkintoneに登録します。よろしいですか？')) return;
+
+  if (!records.length) {
+    alert('登録できる行がありません（検算OKで未登録の行のみ対象です）。');
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = '送信中...';
+  try {
+    const res = await fetch('/api/kintone/push_batch', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({records})
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || '送信エラー'); targets.forEach(it => it.pushed = true);
+    alert(`kintoneへ ${data.count} 件のデータを一括登録しました！`);
+  } catch (e) {
+    alert('kintone送信エラー: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = ' 解析結果をkintoneへ一括登録';
+  }
+}
+</script>
 </body></html>
+
+
+
 
 
 
